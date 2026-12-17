@@ -7,6 +7,7 @@ const { MongoClient } = require("mongodb");
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1); // behind nginx: req.ip is the real client IP
 app.use(helmet());
 
 let mongoClient;
@@ -297,6 +298,18 @@ app.post("/api/payment/create", async (req, res) => {
 
     const body = { player_id: playerId, items: [{ sku }] };
     if (process.env.BACK_TO_GAME_URL) body.back_to_game_url = process.env.BACK_TO_GAME_URL;
+
+    const idfa = String(req.body?.idfa || "").trim();
+    const adjustAdid = String(req.body?.adjustAdid || "").trim();
+    const attributes = {};
+    const validAdjustId = (value) => /^[A-Za-z0-9-]{8,64}$/.test(value) && !/^0+$/.test(value.replace(/-/g, ""));
+    if (validAdjustId(idfa)) {
+      attributes.adjust_device_id = { idfa };
+    }
+    if (validAdjustId(adjustAdid)) {
+      attributes.adjust_adid = adjustAdid;
+    }
+    if (Object.keys(attributes).length) body.player_info = { attributes };
 
     const upstream = await fetch(AGHANIM_ORDERS_URL, {
       method: "POST",
