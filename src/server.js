@@ -13,6 +13,11 @@ app.use(helmet());
 let mongoClient;
 let db;
 
+function getAghanimSecret(name) {
+  const suffix = process.env.NODE_ENV === "sandbox" ? "_SANDBOX" : "";
+  return process.env[`${name}${suffix}`];
+}
+
 async function connectMongo() {
   if (db) return db;
   if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required");
@@ -150,7 +155,7 @@ async function processWebhook(event) {
 // Keep this route BEFORE express.json(): Aghanim signature is over raw request bytes.
 app.post("/webhook/aghanim", express.raw({ type: "*/*", limit: "1mb" }), async (req, res) => {
   try {
-    const secret = process.env.AGHANIM_WEBHOOK_SECRET;
+    const secret = getAghanimSecret("AGHANIM_WEBHOOK_SECRET");
     if (!verifySignature(
       req.body,
       req.get("X-Aghanim-Signature-Timestamp"),
@@ -280,7 +285,7 @@ function allowCreate(playerId) {
 // Creates an Aghanim order server-side (S2S key stays secret) and returns its checkout URL.
 app.post("/api/payment/create", async (req, res) => {
   try {
-    const s2sKey = process.env.AGHANIM_S2S_KEY;
+    const s2sKey = getAghanimSecret("AGHANIM_S2S_KEY");
     if (!s2sKey) {
       console.error("AGHANIM_S2S_KEY is not set");
       return res.status(500).json({ error: "Payment not configured" });
