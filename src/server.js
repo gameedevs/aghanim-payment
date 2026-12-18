@@ -316,6 +316,18 @@ app.post("/api/payment/create", async (req, res) => {
     }
     if (Object.keys(attributes).length) body.player_info = { attributes };
 
+    console.info("Aghanim create order request:", JSON.stringify({
+      environment: process.env.NODE_ENV || "development",
+      method: "POST",
+      url: AGHANIM_ORDERS_URL,
+      payload: {
+        player_id: "[present]",
+        items: body.items,
+        ...(body.back_to_game_url ? { back_to_game_url: body.back_to_game_url } : {}),
+        ...(body.player_info ? { player_info: { attributes: Object.keys(attributes) } } : {})
+      }
+    }));
+
     const upstream = await fetch(AGHANIM_ORDERS_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${s2sKey}` },
@@ -328,6 +340,12 @@ app.post("/api/payment/create", async (req, res) => {
     }
 
     const created = await upstream.json();
+    console.info("Aghanim create order response:", JSON.stringify({
+      status: upstream.status,
+      order_id: created.order_id || null,
+      has_checkout_url: Boolean(created.checkout_url),
+      response_fields: Object.keys(created)
+    }));
     const orderId = created.order_id;
     const checkoutUrl = created.checkout_url;
     if (!orderId || !checkoutUrl) {
